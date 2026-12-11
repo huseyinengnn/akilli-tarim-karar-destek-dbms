@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Akilli Tarim - Karar Destek ve Izleme Sistemi</title>
+    <style>
+        :root {
+            --bg: #f3f6f4;
+            --card: #ffffff;
+            --text: #1f2937;
+            --muted: #6b7280;
+            --border: #e5e7eb;
+            --danger-bg: #fee2e2;
+            --danger-text: #991b1b;
+            --warn-bg: #fef3c7;
+            --warn-text: #92400e;
+            --ok-bg: #dcfce7;
+            --ok-text: #166534;
+            --info-bg: #dbeafe;
+            --info-text: #1e40af;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+        header {
+            background: linear-gradient(135deg, #14532d 0%, #166534 100%);
+            color: #fff;
+            padding: 24px 32px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+        }
+        header h1 { margin: 0 0 6px 0; font-size: 24px; }
+        header p { margin: 0; opacity: 0.9; font-size: 14px; }
+        .container {
+            max-width: 1280px;
+            margin: 24px auto;
+            padding: 0 20px 40px;
+        }
+        .section-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin: 28px 0 14px;
+            color: #14532d;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+            gap: 20px;
+        }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 12px;
+            margin-bottom: 14px;
+        }
+        .card-title { font-size: 18px; font-weight: 700; margin: 0; color: #111827; }
+        .card-sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .badge-ok { background: var(--ok-bg); color: var(--ok-text); }
+        .badge-warn { background: var(--warn-bg); color: var(--warn-text); }
+        .badge-danger { background: var(--danger-bg); color: var(--danger-text); }
+        .badge-info { background: var(--info-bg); color: var(--info-text); }
+        .status-box {
+            background: #f9fafb;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 12px;
+            font-size: 13px;
+        }
+        .status-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            gap: 8px;
+        }
+        .status-row:last-child { margin-bottom: 0; }
+        .gerekce {
+            font-size: 12.5px;
+            color: #4b5563;
+            background: #f3f4f6;
+            padding: 8px 10px;
+            border-radius: 8px;
+            margin-bottom: 14px;
+        }
+        .actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            border-top: 1px solid var(--border);
+            padding-top: 14px;
+        }
+        .action-row { display: flex; gap: 8px; flex-wrap: wrap; }
+        input[type="number"], select {
+            padding: 8px 10px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            font-size: 13px;
+            flex: 1;
+            min-width: 110px;
+        }
+        button {
+            padding: 8px 14px;
+            border: none;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        button:hover { opacity: 0.9; }
+        .btn-primary { background: #166534; color: #fff; width: 100%; }
+        .btn-dark { background: #1f2937; color: #fff; }
+        .btn-blue { background: #1d4ed8; color: #fff; }
+        .btn-vana-acik { background: #047857; color: #fff; }
+        .btn-vana-kapali { background: #6b7280; color: #fff; }
+        .table-wrap {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            overflow-x: auto;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+        th { background: #f8fafc; font-weight: 700; color: #374151; }
+        tr:last-child td { border-bottom: none; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Akilli Tarim - Traktor Risk, Sensor ve Sulama Kontrol Paneli</h1>
+    <p>PostgreSQL Iliskisel Veritabani + Open-Meteo Canli Meteoroloji API + PL/pgSQL Karar Kurallari</p>
+</header>
+
+<div class="container">
+    <div class="section-title">Tarlalar ve Anlik Durum Ozeti</div>
+
+    <div class="grid">
+        {% for t in tarlalar %}
+        {% set tarla_id = t[0] %}
+        {% set sahip_adi = t[1] %}
+        {% set konum = t[2] %}
+        {% set ada = t[3] %}
+        {% set parsel = t[4] %}
+        {% set donum = t[5] %}
+        {% set enlem = t[6] %}
+        {% set boylam = t[7] %}
+        {% set esik = t[8] %}
+        {% set traktor_durum = t[9] %}
+        {% set nem_durum = t[10] %}
+        {% set risk_skoru = t[11] %}
+        {% set gerekce = t[16] %}
+        {% set vana_id = t[18] %}
+        {% set vana_durum = t[19] %}
+        {% set son_sensor_nem = t[20] %}
+
+        <div class="card">
+            <div>
+                <div class="card-header">
+                    <div>
+                        <h2 class="card-title">Tarla #{{ tarla_id }} - {{ konum }}</h2>
+                        <div class="card-sub">
+                            Sahip: <strong>{{ sahip_adi }}</strong> | Alan: {{ donum }} donum
+                            {% if ada and parsel %} | Ada/Parsel: {{ ada }}/{{ parsel }}{% endif %}
+                        </div>
+                        <div class="card-sub">
+                            Koordinat: {{ enlem if enlem is not none else 'Yok' }}, {{ boylam if boylam is not none else 'Yok' }} | Risk Esigi: {{ esik }}
+                        </div>
+                    </div>
+
+                    {% if traktor_durum == 'UYGUN' %}
+                        <span class="badge badge-ok">Traktor: UYGUN</span>
+                    {% elif traktor_durum == 'DIKKATLI' %}
+                        <span class="badge badge-warn">Traktor: DIKKATLI</span>
+                    {% else %}
+                        <span class="badge badge-danger">Traktor: GIRME</span>
+                    {% endif %}
+                </div>
+
+                <div class="status-box">
+                    <div class="status-row">
+                        <span><strong>Hava / Zemin Risk Skoru:</strong></span>
+                        <span><strong>{{ risk_skoru if risk_skoru is not none else 'Henuz cekilmedi' }}</strong></span>
+                    </div>
+                    <div class="status-row">
+                        <span><strong>Toprak ve Sulama Durumu:</strong></span>
+                        {% if 'Kurak' in (nem_durum or '') %}
+                            <span class="badge badge-danger">{{ nem_durum }}</span>
+                        {% elif 'Nemli' in (nem_durum or '') %}
+                            <span class="badge badge-info">{{ nem_durum }}</span>
+                        {% elif 'Normal' in (nem_durum or '') %}
+                            <span class="badge badge-ok">{{ nem_durum }}</span>
+                        {% else %}
+                            <span class="badge badge-warn">{{ nem_durum }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="status-row">
+                        <span><strong>Son Sensor Nem Okumasi:</strong></span>
+                        <span>{{ '%' ~ son_sensor_nem if son_sensor_nem is not none else 'Kayit yok' }}</span>
+                    </div>
+                    <div class="status-row">
+                        <span><strong>Sulama Vanasi:</strong></span>
+                        <span>
+                            {% if vana_id %}
+                                <form action="/vana-degistir/{{ vana_id }}" method="post" style="display:inline;">
+                                    <button type="submit" class="{{ 'btn-vana-acik' if 'Acik' in (vana_durum or '') or 'Açık' in (vana_durum or '') else 'btn-vana-kapali' }}">
+                                        Vana: {{ vana_durum }} (Degistir)
+                                    </button>
+                                </form>
+                            {% else %}
+                                Tanimli degil
+                            {% endif %}
+                        </span>
+                    </div>
+                </div>
+
+                {% if gerekce %}
+                <div class="gerekce">
+                    <strong>Risk Analizi:</strong> {{ gerekce }}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="actions">
+                <form action="/hava-guncelle/{{ tarla_id }}" method="post">
+                    <button type="submit" class="btn-primary">Open-Meteo Canli Veri Cek ve Risk Hesapla</button>
+                </form>
+
+                <form action="/nem-guncelle/{{ tarla_id }}" method="post" class="action-row">
+                    <input type="number" step="0.1" min="0" max="100" name="nem_degeri" placeholder="Manuel Nem % (Ornek: 15)" required>
+                    <button type="submit" class="btn-blue">Nem Gir ve Durum Guncelle</button>
+                </form>
+
+                <form action="/traktor-giris/{{ tarla_id }}" method="post" class="action-row">
+                    <select name="islem_tipi">
+                        <option value="Toprak Surumu">Toprak Surumu</option>
+                        <option value="Ekim Islemi">Ekim Islemi</option>
+                        <option value="Ilaclama">Ilaclama</option>
+                        <option value="Hasat">Hasat</option>
+                    </select>
+                    <button type="submit" class="btn-dark">Traktor Giris Iste</button>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="section-title">Son Sensor Okumalari ve Sulama Analizleri</div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Okuma ID</th>
+                    <th>Tarla</th>
+                    <th>Sensor Seri No</th>
+                    <th>Okunan Nem (%)</th>
+                    <th>Analiz ve Sulama Karari</th>
+                    <th>Olcum Zamani</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in sensor_okumalari %}
+                <tr>
+                    <td>#{{ s[0] }}</td>
+                    <td>#{{ s[1] }} - {{ s[2] }}</td>
+                    <td>{{ s[3] }}</td>
+                    <td><strong>%{{ s[4] }}</strong></td>
+                    <td>
+                        {% if 'Kurak' in (s[5] or '') %}
+                            <span class="badge badge-danger">{{ s[5] }}</span>
+                        {% elif 'Nemli' in (s[5] or '') %}
+                            <span class="badge badge-info">{{ s[5] }}</span>
+                        {% else %}
+                            <span class="badge badge-ok">{{ s[5] }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ s[6] }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="section-title">Son Traktor Giris / Engelleme Loglari</div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Log ID</th>
+                    <th>Tarla</th>
+                    <th>Islem</th>
+                    <th>Izin Durumu</th>
+                    <th>Aciklama</th>
+                    <th>Zaman</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for l in loglar %}
+                <tr>
+                    <td>#{{ l[0] }}</td>
+                    <td>#{{ l[1] }} - {{ l[2] }}</td>
+                    <td>{{ l[3] }}</td>
+                    <td>
+                        {% if l[4] == 'ENGELLENDI' %}
+                            <span class="badge badge-danger">{{ l[4] }}</span>
+                        {% else %}
+                            <span class="badge badge-ok">{{ l[4] }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ l[5] }}</td>
+                    <td>{{ l[6] }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,150 @@
+-- Eskileri sildik
+DROP TABLE IF EXISTS sulama_gecmisi, otomasyon_kurallari, vanalar,
+                     sensor_okumalari, sensorler, tarlalar, sahipler CASCADE;--drop siler, if exists hata vermesini engeller, cascade eger tablolar zincirle birbirne bağlıysa sil  fark etmez 
+
+-- 1. Tabloları kurduk burda 
+CREATE TABLE sahipler (
+    sahip_id     SERIAL PRIMARY KEY,
+    tc_kimlik    VARCHAR(11) UNIQUE NOT NULL,--unıque kullandık essiz demek baskası alamaz ama null olabilir [Hoca Notu: Yanına NOT NULL da yazdığımız için burada boş bırakılmasına izin vermedik]
+    ad           VARCHAR(50) NOT NULL,-- not null 0 olamaz boş bırakılmaz 0 o anlama gelir 
+    soyad        VARCHAR(50) NOT NULL,--not null 0 olamaz [Boş bırakılamaz]
+    telefon      VARCHAR(15), -- Bak burada NOT NULL yok, yani telefon numarası boş (NULL) bırakılabilir
+    kayit_tarihi TIMESTAMP DEFAULT CURRENT_TIMESTAMP--elle saat girmemi engelliyor otomatik  saat kaçsa  kendi yazıyo
+);
+
+CREATE TABLE tarlalar (
+    tarla_id     SERIAL PRIMARY KEY,--ana anahtar dedigimiz yer çok özeldir bir başkası alamaz id numarası verdik
+    sahip_id     INT NOT NULL REFERENCES sahipler(sahip_id) ON DELETE CASCADE,-- bura foreign key işte ad soyad yazsak çok uzicak ondan dolayı ıd numaralarını bununla bağlıyo on delete yazan yer ise birini silersem her şey gider çöp veri kalmaz
+    konum        VARCHAR(100) NOT NULL,--0 olamaz [Boş bırakılamaz]
+    ada          INT,
+    parsel       INT,
+    donum        DECIMAL(5,2) CHECK (donum > 0),-- - li tarla giremesinler diye 
+    arazi_durumu VARCHAR(50),
+    UNIQUE (ada, parsel)-- ada parsel aynı olaamz burda ondan unıque kullandık 
+);
+
+CREATE TABLE sensorler (
+    sensor_id      SERIAL PRIMARY KEY,--primary key ana anahtar benzersiz 0 olamaz falan
+    tarla_id       INT NOT NULL REFERENCES tarlalar(tarla_id) ON DELETE CASCADE,-- foreign key var burda 0 olamaz yine uzun uzun tarla bilgisi yazmak yerine direkt ID yazıyo, cascade yine var silersek her şey silinsin diye 
+    sensor_tipi    VARCHAR(50) NOT NULL,
+    seri_no        VARCHAR(50) UNIQUE,-- benzersiz olmalı 
+    kurulum_tarihi DATE DEFAULT CURRENT_DATE,--güncel tarihi alıyoz 
+    aktif_mi       BOOLEAN DEFAULT TRUE -- bool default olarak aktif olsun diye kabul ettik
+);
+
+CREATE TABLE sensor_okumalari (
+    okuma_id     BIGSERIAL PRIMARY KEY, -- Neden SERIAL değil de BIGSERIAL? Çünkü sensörler saniyede bir veri atacak, milyonlarca satır olacağı için daha büyük sayı kapasiteli BIGSERIAL kullandık
+    sensor_id    INT NOT NULL REFERENCES sensorler(sensor_id) ON DELETE CASCADE, -- Hangi sensörün ölçüm yaptığını bağladığımız Foreign Key
+    okunan_deger DECIMAL(5,2) NOT NULL, -- Sensörün ölçtüğü nem veya sıcaklık değeri boş olamaz
+    durum        VARCHAR(20),
+    olcum_zamani TIMESTAMP DEFAULT CURRENT_TIMESTAMP -- ölçümün yapıldığı anı otomatik kaydeder
+);
+-- INDEX: Milyonlarca okuma verisi içinden en son ölçümü saliseler içinde bulmak için arama motoru (indeks) kurduk buna DATABASE TUNING deniyo
+CREATE INDEX idx_okuma_sensor_zaman ON sensor_okumalari (sensor_id, olcum_zamani DESC);
+
+CREATE TABLE vanalar (
+    vana_id        SERIAL PRIMARY KEY,
+    tarla_id       INT NOT NULL REFERENCES tarlalar(tarla_id) ON DELETE CASCADE,--foreign key 
+    konum_aciklama VARCHAR(100),
+    durum          VARCHAR(20) NOT NULL DEFAULT 'Kapalı'--vanaları baslangıc olarak kapalı olsun ama 0 olamasın diyoz 
+                   CHECK (durum IN ('Açık', 'Kapalı', 'Arızalı'))-- kontrol et diyoz 3 durumdan biri ise diye
+);
+
+CREATE TABLE sulama_gecmisi (
+    sulama_id           BIGSERIAL PRIMARY KEY,-- ana anahtar 
+    vana_id             INT NOT NULL REFERENCES vanalar(vana_id) ON DELETE CASCADE,--foreign key silersek cascade ile her şeyi silinsin
+    baslama_zamani      TIMESTAMP NOT NULL,-- başlama zamanı 0 olmasın 
+    bitis_zamani        TIMESTAMP,
+    su_tuketimi_litre   DECIMAL(8,2) CHECK (su_tuketimi_litre >= 0),--decımal 8 haneden virgülden sonra 2 basmaka alsın diye, su tüketimi de 0 dan büyük olması lazım
+    tetikleme_tipi      VARCHAR(20) CHECK (tetikleme_tipi IN ('Otomatik', 'Manuel')),--oto mu manuel mi kontorl etsin 
+    tetikleyen_okuma_id BIGINT REFERENCES sensor_okumalari(okuma_id) ON DELETE SET NULL,--foreign key ile okuma id alıyoz veriler uzun uzun yazılmasın diye [ON DELETE SET NULL: Eski sensör okuması silinse bile sulama geçmişi silinmesin, sadece okuma_id kısmı boş (NULL) kalsın ki su faturası kaybolmasın!]
+    CHECK (bitis_zamani IS NULL OR bitis_zamani >= baslama_zamani)-- bitis zamanı 0 mı baslama zamanında büyük mü diye kontorl ediyoz (Bitiş saati başlama saatinden önce olamaz mantık kontrolü)
+);
+
+CREATE TABLE otomasyon_kurallari (
+    kural_id    SERIAL PRIMARY KEY,-- ana anahtar 
+    tarla_id    INT NOT NULL REFERENCES tarlalar(tarla_id) ON DELETE CASCADE,-- foreign key oluyor silindirse her şey silinsin 
+    sensor_tipi VARCHAR(50) NOT NULL,
+    esik_deger  DECIMAL(6,2) NOT NULL,-- esik deger 6 hane alsın virgülden sonra 2 bas alsın diye 
+    kosul       VARCHAR(2) NOT NULL CHECK (kosul IN ('<', '>', '<=', '>=')),--koşul kontrol ediliyor 
+    aktif_mi    BOOLEAN DEFAULT TRUE -- basşlangıç degeri true "1 döndürsün diyoz"
+);
+
+-- 2. İlk veri
+
+INSERT INTO sahipler(tc_kimlik,ad,soyad,telefon)VALUES-- ınsert ınto ile verilerimizi içeri otomatik veri alıyor kart yazacak yani biz değil
+('38921738912','Doğan','Doğanay','472389472'),
+('47328947283','Ömer','Doğanay','423423523');
+
+INSERT INTO tarlalar(sahip_id,konum,ada,parsel,donum,arazi_durumu)VALUES
+(1,'Ankara Polatlı Yolu',145,12,250.50,'Sulu'),
+(2,'Ankara Polatlı Yolu',146,32,12.32,'Sulu');
+
+INSERT INTO sensorler(tarla_id,sensor_tipi,seri_no)VALUES
+(1,'Toprak nem sensörü','NEM-X-999'),
+(2,'Toprak nem sensörü','NEM-Y-888');
+
+INSERT INTO sensor_okumalari(sensor_id,okunan_deger,durum)VALUES
+(1,12.5,'Kritik-Kuru'),
+(2,60.0,'Normal');
+
+INSERT INTO vanalar(tarla_id,konum_aciklama)VALUES
+(1,'Ankara Polatlı ana vana'),
+(2,'Ankara polatlı ana vana');
+
+INSERT INTO otomasyon_kurallari(tarla_id,sensor_tipi,esik_deger,kosul)VALUES
+(1,'Toprak nem sensörü',20.00,'<'),
+(2,'Toprak nem sensörü',65.00,'<'); --2. Tarla da aşağıda otomatik sulandığı için 2. tarlaya da nem 65'in altındaysa sula kuralı ekledik ki %60 okuduğunda neden otomatik sulandığı mantıklı olsun
+
+INSERT INTO sulama_gecmisi(vana_id,baslama_zamani,bitis_zamani,su_tuketimi_litre,tetikleme_tipi,tetikleyen_okuma_id)VALUES
+(1, '2026-10-04 08:00:00', '2026-10-04 08:30:00', 350.00, 'Otomatik', 1),
+(2, '2026-10-04 08:50:10', '2026-10-04 09:30:00', 50.00, 'Otomatik', 2);
+
+-- 3. RAPORLAR 
+
+-- RAPOR 1: sensörlerin en sonki okuma durumu
+SELECT DISTINCT ON (sensorler.sensor_id)--dıstınct on bana eski verileri getirme her sensörün en son okudğu veriyii bana getir son halini yani
+    sahipler.ad,
+    sahipler.soyad,
+    tarlalar.konum,
+    sensorler.sensor_tipi,
+    sensor_okumalari.okunan_deger,
+    sensor_okumalari.durum
+FROM tarlalar
+INNER JOIN sahipler         ON tarlalar.sahip_id   = sahipler.sahip_id--tarla tablosunundan istenilen idyi seç sahiplerden de id seç iksiini birleştir tek bir id gibi göster yani verileti birleştiriyoruz bu sayede 
+INNER JOIN sensorler        ON tarlalar.tarla_id   = sensorler.tarla_id
+INNER JOIN sensor_okumalari ON sensorler.sensor_id = sensor_okumalari.sensor_id
+ORDER BY sensorler.sensor_id, sensor_okumalari.olcum_zamani DESC;
+
+-- RAPOR 2: hsangi tarla ne zaman sulandı kaç litre su harcadı
+-- sulama geçmişi ve vanaları birleştirip gösteriyoruz burda :
+SELECT 
+    sahipler.ad,
+    sahipler.soyad,
+    tarlalar.ada,
+    tarlalar.parsel,
+    vanalar.konum_aciklama AS vana_adi,
+    sulama_gecmisi.baslama_zamani,
+    sulama_gecmisi.bitis_zamani,
+    sulama_gecmisi.su_tuketimi_litre,
+    sulama_gecmisi.tetikleme_tipi,
+    sensor_okumalari.okunan_deger AS tetikleyen_nem_degeri
+FROM sulama_gecmisi
+INNER JOIN vanalar          ON sulama_gecmisi.vana_id = vanalar.vana_id
+INNER JOIN tarlalar         ON vanalar.tarla_id       = tarlalar.tarla_id
+INNER JOIN sahipler         ON tarlalar.sahip_id      = sahipler.sahip_id
+LEFT JOIN  sensor_okumalari ON sulama_gecmisi.tetikleyen_okuma_id = sensor_okumalari.okuma_id
+ORDER BY sulama_gecmisi.baslama_zamani DESC;
+
+-- RAPOR 3 (ÖZET): tarla sahiplerinin toplam su tüketimi
+-- GROUP BY ve SUM kullanımı 
+SELECT 
+    sahipler.ad,
+    sahipler.soyad,
+    COUNT(sulama_gecmisi.sulama_id) AS toplam_sulama_sayisi,--count saymak demek toplam sulama sayisini sayiyor
+    SUM(sulama_gecmisi.su_tuketimi_litre) AS toplam_harcanan_su_litre--sum ile de topluyor sonucları
+FROM sahipler
+INNER JOIN tarlalar       ON sahipler.sahip_id = tarlalar.sahip_id
+INNER JOIN vanalar        ON tarlalar.tarla_id = vanalar.tarla_id
+INNER JOIN sulama_gecmisi ON vanalar.vana_id   = sulama_gecmisi.vana_id
+GROUP BY sahipler.sahip_id, sahipler.ad, sahipler.soyad;
