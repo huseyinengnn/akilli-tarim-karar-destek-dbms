@@ -1,0 +1,1 @@
+# akilli-tarim-karar-destek-dbms
